@@ -31,7 +31,7 @@ static error_t start(Device* device) {
     auto* state = static_cast<AxsTouchInternal*>(calloc(1, sizeof(AxsTouchInternal)));
     if (!state) return ERROR_OUT_OF_MEMORY;
     esp_lcd_panel_io_i2c_config_t io_cfg = {};
-    io_cfg.dev_addr = ESP_LCD_TOUCH_IO_I2C_AXS15231B_ADDRESS;
+    io_cfg.dev_addr = GET_CONFIG(device)->address;
     io_cfg.scl_speed_hz = esp32_i2c_master_get_clock_frequency(parent);
     io_cfg.control_phase_bytes = 1;
     io_cfg.dc_bit_offset = 0;
@@ -59,22 +59,42 @@ static error_t start(Device* device) {
 }
 static error_t stop(Device* device) {
     auto* s = static_cast<AxsTouchInternal*>(device_get_driver_data(device));
-    if (s->touch && esp_lcd_touch_del(s->touch) != ESP_OK) return ERROR_RESOURCE;
-    if (s->io && esp_lcd_panel_io_del(s->io) != ESP_OK) return ERROR_RESOURCE;
-    free(s); device_set_driver_data(device, nullptr); return ERROR_NONE;
+    if (!s) return ERROR_NONE;
+    if (s->touch) {
+        if (esp_lcd_touch_del(s->touch) != ESP_OK) return ERROR_RESOURCE;
+        s->touch = nullptr;
+    }
+    if (s->io) {
+        if (esp_lcd_panel_io_del(s->io) != ESP_OK) return ERROR_RESOURCE;
+        s->io = nullptr;
+    }
+    free(s);
+    device_set_driver_data(device, nullptr);
+    return ERROR_NONE;
 }
 static error_t read(Device* d, TickType_t) {
     auto* s = static_cast<AxsTouchInternal*>(device_get_driver_data(d));
     return esp_lcd_touch_read_data(s->touch) == ESP_OK ? ERROR_NONE : ERROR_RESOURCE;
 }
 static bool points(Device* d, uint16_t* x, uint16_t* y, uint16_t* strength, uint8_t* count, uint8_t max) {
-    if (!count || max == 0) return false;
+    if (!count) return false;
+    *count = 0;
+    if (!x || !y || max == 0) return false;
+
     auto* s = static_cast<AxsTouchInternal*>(device_get_driver_data(d));
+    if (!s || !s->touch) return false;
+
+    // The Espressif AXS15231B implementation currently supports one touch point.
     esp_lcd_touch_point_data_t p[1] = {};
     uint8_t n = 0;
     if (esp_lcd_touch_get_data(s->touch, p, &n, 1) != ESP_OK) return false;
+
     *count = n > max ? max : n;
-    if (*count) { x[0] = p[0].x; y[0] = p[0].y; if (strength) strength[0] = p[0].strength; }
+    if (*count > 0) {
+        x[0] = p[0].x;
+        y[0] = p[0].y;
+        if (strength) strength[0] = p[0].strength;
+    }
     return *count > 0;
 }
 static error_t sleep(Device* d) {
