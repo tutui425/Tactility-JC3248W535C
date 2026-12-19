@@ -42,13 +42,14 @@ static error_t start(Device* device) {
     state->transfer_done = xSemaphoreCreateBinary();
     if (!state->transfer_done) { free(state); return ERROR_OUT_OF_MEMORY; }
 
-    spi_bus_config_t bus = {};
-    bus.sclk_io_num = cfg->pin_sclk;
-    bus.data0_io_num = cfg->pin_data0;
-    bus.data1_io_num = cfg->pin_data1;
-    bus.data2_io_num = cfg->pin_data2;
-    bus.data3_io_num = cfg->pin_data3;
-    bus.max_transfer_sz = static_cast<int>(static_cast<size_t>(cfg->horizontal_resolution) * cfg->vertical_resolution * sizeof(uint16_t));
+    const spi_bus_config_t bus = AXS15231B_PANEL_BUS_QSPI_CONFIG(
+        cfg->pin_sclk,
+        cfg->pin_data0,
+        cfg->pin_data1,
+        cfg->pin_data2,
+        cfg->pin_data3,
+        static_cast<size_t>(cfg->horizontal_resolution) * cfg->vertical_resolution * sizeof(uint16_t)
+    );
     esp_err_t err = spi_bus_initialize(static_cast<spi_host_device_t>(cfg->spi_host), &bus, SPI_DMA_CH_AUTO);
     if (err != ESP_OK) {
         LOG_E(TAG, "QSPI bus init failed: %s", esp_err_to_name(err));
@@ -56,17 +57,13 @@ static error_t start(Device* device) {
     }
     state->bus_initialized = true;
 
-    esp_lcd_panel_io_spi_config_t io_cfg = {};
-    io_cfg.cs_gpio_num = static_cast<gpio_num_t>(cfg->pin_cs);
-    io_cfg.dc_gpio_num = GPIO_NUM_NC;
-    io_cfg.spi_mode = 3;
-    io_cfg.pclk_hz = 40 * 1000 * 1000;
-    io_cfg.trans_queue_depth = 10;
-    io_cfg.on_color_trans_done = color_transfer_done;
-    io_cfg.user_ctx = state;
-    io_cfg.lcd_cmd_bits = 32;
-    io_cfg.lcd_param_bits = 8;
-    io_cfg.flags.quad_mode = true;
+    esp_lcd_panel_io_spi_config_t io_cfg = AXS15231B_PANEL_IO_QSPI_CONFIG(
+        cfg->pin_cs,
+        color_transfer_done,
+        state
+    );
+    // Keep the clock configurable while inheriting the controller's required
+    // QSPI mode, command width, queue depth and callback configuration.
     io_cfg.pclk_hz = cfg->pixel_clock_hz;
     err = esp_lcd_new_panel_io_spi(static_cast<esp_lcd_spi_bus_handle_t>(cfg->spi_host), &io_cfg, &state->io);
     if (err != ESP_OK) {
@@ -110,10 +107,24 @@ static error_t start(Device* device) {
 static error_t stop(Device* device) {
     auto* state = static_cast<Axs15231bInternal*>(device_get_driver_data(device));
     if (!state) return ERROR_NONE;
-    if (state->panel && esp_lcd_panel_del(state->panel) != ESP_OK) return ERROR_RESOURCE;
-    if (state->io && esp_lcd_panel_io_del(state->io) != ESP_OK) return ERROR_RESOURCE;
-    if (state->bus_initialized) spi_bus_free(static_cast<spi_host_device_t>(GET_CONFIG(device)->spi_host));
-    vSemaphoreDelete(state->transfer_done);
+    // Tear resources down in dependency order. Keep the state alive whenever
+    // a lower-level object still exists, so callbacks never reference freed data.
+    if (state->panel) {
+        if (esp_lcd_panel_del(state->panel) != ESP_OK) return ERROR_RESOURCE;
+        state->panel = nullptr;
+    }
+    if (state->io) {
+        if (esp_lcd_panel_io_del(state->io) != ESP_OK) return ERROR_RESOURCE;
+        state->io = nullptr;
+    }
+    if (state->bus_initialized) {
+        if (spi_bus_free(static_cast<spi_host_device_t>(GET_CONFIG(device)->spi_host)) != ESP_OK) return ERROR_RESOURCE;
+        state->bus_initialized = false;
+    }
+    if (state->transfer_done) {
+        vSemaphoreDelete(state->transfer_done);
+        state->transfer_done = nullptr;
+    }
     free(state);
     device_set_driver_data(device, nullptr);
     return ERROR_NONE;
