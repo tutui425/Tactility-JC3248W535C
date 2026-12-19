@@ -30,15 +30,20 @@ static error_t start(Device* device) {
     check(device_get_type(parent) == &I2C_CONTROLLER_TYPE);
     auto* state = static_cast<AxsTouchInternal*>(calloc(1, sizeof(AxsTouchInternal)));
     if (!state) return ERROR_OUT_OF_MEMORY;
-    esp_lcd_panel_io_i2c_config_t io_cfg = ESP_LCD_TOUCH_IO_I2C_AXS15231B_CONFIG_EX(
-        esp32_i2c_master_get_clock_frequency(parent));
+    esp_lcd_panel_io_i2c_config_t io_cfg = {};
+    io_cfg.dev_addr = ESP_LCD_TOUCH_IO_I2C_AXS15231B_ADDRESS;
+    io_cfg.scl_speed_hz = esp32_i2c_master_get_clock_frequency(parent);
+    io_cfg.control_phase_bytes = 1;
+    io_cfg.dc_bit_offset = 0;
+    io_cfg.lcd_cmd_bits = 8;
+    io_cfg.flags.disable_control_phase = 1;
     esp_err_t err = esp_lcd_new_panel_io_i2c(esp32_i2c_master_get_bus_handle(parent), &io_cfg, &state->io);
     if (err != ESP_OK) { free(state); return ERROR_RESOURCE; }
 
     const auto* cfg = GET_CONFIG(device);
     esp_lcd_touch_config_t touch_cfg = {
         .x_max = cfg->x_max, .y_max = cfg->y_max,
-        .rst_gpio_num = -1, .int_gpio_num = -1,
+        .rst_gpio_num = GPIO_NUM_NC, .int_gpio_num = GPIO_NUM_NC,
         .levels = { .reset = 0, .interrupt = 0 },
         .flags = { .swap_xy = cfg->swap_xy, .mirror_x = cfg->mirror_x, .mirror_y = cfg->mirror_y },
         .process_coordinates = nullptr, .interrupt_callback = nullptr,

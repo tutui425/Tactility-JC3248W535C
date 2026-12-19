@@ -42,9 +42,13 @@ static error_t start(Device* device) {
     state->transfer_done = xSemaphoreCreateBinary();
     if (!state->transfer_done) { free(state); return ERROR_OUT_OF_MEMORY; }
 
-    spi_bus_config_t bus = AXS15231B_PANEL_BUS_QSPI_CONFIG(
-        cfg->pin_sclk, cfg->pin_data0, cfg->pin_data1, cfg->pin_data2, cfg->pin_data3,
-        static_cast<size_t>(cfg->horizontal_resolution) * cfg->vertical_resolution * sizeof(uint16_t));
+    spi_bus_config_t bus = {};
+    bus.sclk_io_num = cfg->pin_sclk;
+    bus.data0_io_num = cfg->pin_data0;
+    bus.data1_io_num = cfg->pin_data1;
+    bus.data2_io_num = cfg->pin_data2;
+    bus.data3_io_num = cfg->pin_data3;
+    bus.max_transfer_sz = static_cast<int>(static_cast<size_t>(cfg->horizontal_resolution) * cfg->vertical_resolution * sizeof(uint16_t));
     esp_err_t err = spi_bus_initialize(static_cast<spi_host_device_t>(cfg->spi_host), &bus, SPI_DMA_CH_AUTO);
     if (err != ESP_OK) {
         LOG_E(TAG, "QSPI bus init failed: %s", esp_err_to_name(err));
@@ -52,8 +56,17 @@ static error_t start(Device* device) {
     }
     state->bus_initialized = true;
 
-    esp_lcd_panel_io_spi_config_t io_cfg = AXS15231B_PANEL_IO_QSPI_CONFIG(
-        cfg->pin_cs, color_transfer_done, state);
+    esp_lcd_panel_io_spi_config_t io_cfg = {};
+    io_cfg.cs_gpio_num = static_cast<gpio_num_t>(cfg->pin_cs);
+    io_cfg.dc_gpio_num = GPIO_NUM_NC;
+    io_cfg.spi_mode = 3;
+    io_cfg.pclk_hz = 40 * 1000 * 1000;
+    io_cfg.trans_queue_depth = 10;
+    io_cfg.on_color_trans_done = color_transfer_done;
+    io_cfg.user_ctx = state;
+    io_cfg.lcd_cmd_bits = 32;
+    io_cfg.lcd_param_bits = 8;
+    io_cfg.flags.quad_mode = true;
     io_cfg.pclk_hz = cfg->pixel_clock_hz;
     err = esp_lcd_new_panel_io_spi(static_cast<esp_lcd_spi_bus_handle_t>(cfg->spi_host), &io_cfg, &state->io);
     if (err != ESP_OK) {
@@ -68,7 +81,7 @@ static error_t start(Device* device) {
         .rgb_ele_order = cfg->bgr_order ? LCD_RGB_ELEMENT_ORDER_BGR : LCD_RGB_ELEMENT_ORDER_RGB,
         .data_endian = LCD_RGB_DATA_ENDIAN_LITTLE,
         .bits_per_pixel = 16,
-        .reset_gpio_num = -1,
+        .reset_gpio_num = GPIO_NUM_NC,
         .vendor_config = &vendor,
         .flags = { .reset_active_high = false },
     };

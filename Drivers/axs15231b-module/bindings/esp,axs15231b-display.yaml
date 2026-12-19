@@ -1,0 +1,53 @@
+description: AXS15231B display panel driven over QSPI through ESP-IDF's esp_lcd_axs15231b component
+
+compatible: "esp,axs15231b-display"
+
+properties:
+  horizontal-resolution:
+    type: int
+    required: true
+    description: Horizontal resolution in pixels
+  vertical-resolution:
+    type: int
+    required: true
+    description: Vertical resolution in pixels
+  pin-sclk:
+    type: int
+    required: true
+    description: QSPI clock GPIO number
+  pin-data0:
+    type: int
+    required: true
+    description: QSPI data 0 GPIO number
+  pin-data1:
+    type: int
+    required: true
+    description: QSPI data 1 GPIO number
+  pin-data2:
+    type: int
+    required: true
+    description: QSPI data 2 GPIO number
+  pin-data3:
+    type: int
+    required: true
+    description: QSPI data 3 GPIO number
+  pin-cs:
+    type: int
+    required: true
+    description: QSPI chip-select GPIO number
+  pin-backlight:
+    type: int
+    required: true
+    description: Backlight GPIO number
+  spi-host:
+    type: int
+    required: true
+    description: ESP-IDF SPI host identifier
+  pixel-clock-hz:
+    type: int
+    default: 40000000
+    description: QSPI pixel clock frequency in Hz
+  bgr-order:
+    type: boolean
+    default: false
+    description: Use BGR element order instead of RGB
