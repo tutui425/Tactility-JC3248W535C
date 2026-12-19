@@ -71,14 +71,20 @@ static error_t start(Device* device) {
     }
     state->bus_initialized = true;
 
-    esp_lcd_panel_io_spi_config_t io_cfg = AXS15231B_PANEL_IO_QSPI_CONFIG(
-        static_cast<gpio_num_t>(cfg->pin_cs),
-        color_transfer_done,
-        state
-    );
-    // Keep the clock configurable while inheriting the controller's required
-    // QSPI mode, command width, queue depth and callback configuration.
+    // The component's QSPI IO macro assigns -1 to dc_gpio_num. In this
+    // ESP-IDF C++ build that integer literal is not implicitly convertible
+    // to gpio_num_t, so initialize the equivalent fields explicitly.
+    esp_lcd_panel_io_spi_config_t io_cfg = {};
+    io_cfg.cs_gpio_num = static_cast<gpio_num_t>(cfg->pin_cs);
+    io_cfg.dc_gpio_num = GPIO_NUM_NC;
+    io_cfg.spi_mode = 3;
     io_cfg.pclk_hz = cfg->pixel_clock_hz;
+    io_cfg.trans_queue_depth = 10;
+    io_cfg.on_color_trans_done = color_transfer_done;
+    io_cfg.user_ctx = state;
+    io_cfg.lcd_cmd_bits = 32;
+    io_cfg.lcd_param_bits = 8;
+    io_cfg.flags.quad_mode = true;
     err = esp_lcd_new_panel_io_spi(static_cast<esp_lcd_spi_bus_handle_t>(cfg->spi_host), &io_cfg, &state->io);
     if (err != ESP_OK) {
         LOG_E(TAG, "QSPI panel IO init failed: %s", esp_err_to_name(err));
