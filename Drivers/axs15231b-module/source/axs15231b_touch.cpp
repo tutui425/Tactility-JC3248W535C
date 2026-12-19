@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+#include <drivers/axs15231b_touch.h>
 #include <tactility/check.h>
 #include <tactility/device.h>
 #include <tactility/driver.h>
@@ -17,14 +18,7 @@
 #include <cstdlib>
 
 #define TAG "AXS15231B-TOUCH"
-struct AxsTouchConfig {
-    uint16_t x_max;
-    uint16_t y_max;
-    bool swap_xy;
-    bool mirror_x;
-    bool mirror_y;
-};
-#define GET_CONFIG(d) (static_cast<const AxsTouchConfig*>((d)->config))
+#define GET_CONFIG(d) (static_cast<const Axs15231bTouchConfig*>((d)->config))
 
 struct AxsTouchInternal {
     esp_lcd_panel_io_handle_t io;
