@@ -19,6 +19,19 @@ Este arquivo registra somente estados do código cuja compilação completa foi 
 - Melhorado o tratamento de encerramento e limpeza de recursos do driver touch e do display.
 - Documentadas as premissas de hardware, a pinagem considerada e os passos iniciais de bring-up.
 
+### Firmware publicado
+
+- [Tactility-0.1.0-alpha-Guition-JC3248W535C.bin](releases/Tactility-0.1.0-alpha-Guition-JC3248W535C.bin)
+  - Nome: `Tactility-0.1.0-alpha-Guition-JC3248W535C.bin`
+  - Versão/identificação: `0.1.0-alpha` — Guition JC3248W535C
+  - Data do build: `2026-12-19`
+  - Tamanho: `4.080.784 bytes`
+  - SHA-256: `26c63c1cfe3bfab4edbaae5239c713d1efc417587b2cae592e787d1ce59295ba`
+  - Commit de origem: [3ba5860841b24e6399988dbd8048a772e4ee3ee9](https://github.com/tutui425/Tactility-JC3248W535C/commit/3ba5860841b24e6399988dbd8048a772e4ee3ee9)
+  - ESP-IDF: `v6.1`
+  - Resultado: compilação completa confirmada (`2570/2570`, exit code `0`)
+  - Teste físico: **não realizado**; a placa Guition JC3248W535C ainda não foi validada em hardware.
+
 ### Verificação de compilação
 
 - Build: **2570/2570 — concluído**
