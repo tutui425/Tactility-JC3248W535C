@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+/dts-v1/;
+
+/include/ "dts/esp32s3.dtsi"
+
+#include <tactility/bindings/root.h>
+#include <tactility/bindings/esp32_i2c_master.h>
+
+/ {
+	compatible = "root";
+	model = "Guition JC3248W535C";
+
+	/*
+	 * The JC3248W535C integrates the AXS15231B display/touch controller.
+	 * Touch uses the board-routed I2C bus. The AXS15231B touch binding/driver
+	 * will be added separately; do not bind this device to GT911 or AXS5106.
+	 */
+	i2c_internal: i2c0 {
+		compatible = "espressif,esp32-i2c-master";
+		port = <I2C_NUM_0>;
+		clock-frequency = <400000>;
+		pin-sda = <&gpio0 4 GPIO_FLAG_NONE>;
+		pin-scl = <&gpio0 8 GPIO_FLAG_NONE>;
+	};
+
+	/*
+	 * Display QSPI wiring (AXS15231B):
+	 * CS=GPIO45, SCK=GPIO47, D0=GPIO21, D1=GPIO48,
+	 * D2=GPIO40, D3=GPIO39, backlight=GPIO1.
+	 *
+	 * Kept as documentation until the dedicated AXS15231B panel driver
+	 * and its Tactility binding are integrated. This avoids registering an
+	 * incompatible RGB/GT911 panel configuration.
+	 */
+};
