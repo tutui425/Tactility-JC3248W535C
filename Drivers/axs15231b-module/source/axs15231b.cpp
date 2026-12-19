@@ -106,7 +106,10 @@ static error_t stop(Device* device) {
     return ERROR_NONE;
 }
 
-static error_t reset(Device*) { return ERROR_NOT_SUPPORTED; }
+static error_t reset(Device* device) {
+    auto* s = static_cast<Axs15231bInternal*>(device_get_driver_data(device));
+    return esp_lcd_panel_reset(s->panel) == ESP_OK ? ERROR_NONE : ERROR_RESOURCE;
+}
 static error_t init(Device* device) {
     auto* s = static_cast<Axs15231bInternal*>(device_get_driver_data(device));
     if (esp_lcd_panel_reset(s->panel) != ESP_OK || esp_lcd_panel_init(s->panel) != ESP_OK) return ERROR_RESOURCE;
