@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+
+#include <tactility/bindings/bindings.h>
+#include <drivers/axs15231b.h>
+
+DEFINE_DEVICETREE(axs15231b, struct Axs15231bConfig)
