@@ -5,31 +5,48 @@
 
 #include <tactility/bindings/root.h>
 #include <tactility/bindings/esp32_i2c_master.h>
+#include <bindings/axs15231b.h>
+#include <bindings/axs15231b_touch.h>
 
 / {
-	compatible = "root";
-	model = "Guition JC3248W535C";
+    compatible = "root";
+    model = "Guition JC3248W535C";
 
-	/*
-	 * The JC3248W535C integrates the AXS15231B display/touch controller.
-	 * Touch uses the board-routed I2C bus. The AXS15231B touch binding/driver
-	 * will be added separately; do not bind this device to GT911 or AXS5106.
-	 */
-	i2c_internal: i2c0 {
-		compatible = "espressif,esp32-i2c-master";
-		port = <I2C_NUM_0>;
-		clock-frequency = <400000>;
-		pin-sda = <&gpio0 4 GPIO_FLAG_NONE>;
-		pin-scl = <&gpio0 8 GPIO_FLAG_NONE>;
-	};
+    /*
+     * Pin assignment based on the board documentation/research and not yet
+     * verified on the physical revision owned by the user.
+     */
+    i2c_internal: i2c0 {
+        compatible = "espressif,esp32-i2c-master";
+        port = <I2C_NUM_0>;
+        clock-frequency = <400000>;
+        pin-sda = <&gpio0 4 GPIO_FLAG_NONE>;
+        pin-scl = <&gpio0 8 GPIO_FLAG_NONE>;
 
-	/*
-	 * Display QSPI wiring (AXS15231B):
-	 * CS=GPIO45, SCK=GPIO47, D0=GPIO21, D1=GPIO48,
-	 * D2=GPIO40, D3=GPIO39, backlight=GPIO1.
-	 *
-	 * Kept as documentation until the dedicated AXS15231B panel driver
-	 * and its Tactility binding are integrated. This avoids registering an
-	 * incompatible RGB/GT911 panel configuration.
-	 */
+        touch0 {
+            compatible = "esp,axs15231b-touch";
+            reg = <0x3B>;
+            x-max = <320>;
+            y-max = <480>;
+        };
+    };
+
+    /*
+     * AXS15231B QSPI panel. SPI3_HOST is reserved for this panel so it does
+     * not collide with the general-purpose SPI2/SD expansion bus.
+     */
+    display0 {
+        compatible = "esp,axs15231b-display";
+        horizontal-resolution = <320>;
+        vertical-resolution = <480>;
+        pin-sclk = <47>;
+        pin-data0 = <21>;
+        pin-data1 = <48>;
+        pin-data2 = <40>;
+        pin-data3 = <39>;
+        pin-cs = <45>;
+        pin-backlight = <1>;
+        spi-host = <SPI3_HOST>;
+        pixel-clock-hz = <40000000>;
+    };
 };
