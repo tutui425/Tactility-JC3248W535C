@@ -31,7 +31,8 @@ static error_t start(Device* device) {
     auto* state = static_cast<AxsTouchInternal*>(calloc(1, sizeof(AxsTouchInternal)));
     if (!state) return ERROR_OUT_OF_MEMORY;
     esp_lcd_panel_io_i2c_config_t io_cfg = {};
-    io_cfg.dev_addr = GET_CONFIG(device)->address;
+    // The devicetree compiler stores the I2C reg value in Device::address.
+    io_cfg.dev_addr = static_cast<uint8_t>(device->address);
     io_cfg.scl_speed_hz = esp32_i2c_master_get_clock_frequency(parent);
     io_cfg.control_phase_bytes = 1;
     io_cfg.dc_bit_offset = 0;
