@@ -17,6 +17,7 @@
 #include <freertos/semphr.h>
 
 #include <cstdlib>
+#include <climits>
 
 #define TAG "AXS15231B"
 #define GET_CONFIG(d) (static_cast<const Axs15231bConfig*>((d)->config))
@@ -42,14 +43,27 @@ static error_t start(Device* device) {
     state->transfer_done = xSemaphoreCreateBinary();
     if (!state->transfer_done) { free(state); return ERROR_OUT_OF_MEMORY; }
 
-    const spi_bus_config_t bus = AXS15231B_PANEL_BUS_QSPI_CONFIG(
-        cfg->pin_sclk,
-        cfg->pin_data0,
-        cfg->pin_data1,
-        cfg->pin_data2,
-        cfg->pin_data3,
-        static_cast<size_t>(cfg->horizontal_resolution) * cfg->vertical_resolution * sizeof(uint16_t)
-    );
+    // Build the QSPI bus config field-by-field. The component's bus macro
+    // uses C designated initializers whose order is rejected by the C++ mode
+    // used by this ESP-IDF toolchain.
+    const size_t max_transfer_size =
+        static_cast<size_t>(cfg->horizontal_resolution) * cfg->vertical_resolution * sizeof(uint16_t);
+    if (max_transfer_size > INT_MAX) {
+        vSemaphoreDelete(state->transfer_done);
+        free(state);
+        return ERROR_INVALID_ARGUMENT;
+    }
+
+    spi_bus_config_t bus = {};
+    bus.sclk_io_num = static_cast<gpio_num_t>(cfg->pin_sclk);
+    bus.data0_io_num = static_cast<gpio_num_t>(cfg->pin_data0);
+    bus.data1_io_num = static_cast<gpio_num_t>(cfg->pin_data1);
+    bus.data2_io_num = static_cast<gpio_num_t>(cfg->pin_data2);
+    bus.data3_io_num = static_cast<gpio_num_t>(cfg->pin_data3);
+    bus.max_transfer_sz = static_cast<int>(max_transfer_size);
+    bus.quadwp_io_num = GPIO_NUM_NC;
+    bus.quadhd_io_num = GPIO_NUM_NC;
+
     esp_err_t err = spi_bus_initialize(static_cast<spi_host_device_t>(cfg->spi_host), &bus, SPI_DMA_CH_AUTO);
     if (err != ESP_OK) {
         LOG_E(TAG, "QSPI bus init failed: %s", esp_err_to_name(err));
@@ -58,7 +72,7 @@ static error_t start(Device* device) {
     state->bus_initialized = true;
 
     esp_lcd_panel_io_spi_config_t io_cfg = AXS15231B_PANEL_IO_QSPI_CONFIG(
-        cfg->pin_cs,
+        static_cast<gpio_num_t>(cfg->pin_cs),
         color_transfer_done,
         state
     );
