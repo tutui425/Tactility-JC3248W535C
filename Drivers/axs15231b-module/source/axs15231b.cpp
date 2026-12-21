@@ -166,13 +166,32 @@ static error_t draw(Device* device, int32_t xs, int32_t ys, int32_t xe, int32_t 
         LOG_E(TAG, "AXS15231B QSPI requires one complete frame per refresh");
         return ERROR_INVALID_ARGUMENT;
     }
+
+    // Keep each QSPI color transaction small. ESP-IDF may need an internal DMA-capable
+    // staging buffer when LVGL's full-frame source resides in PSRAM. A single 320x480
+    // RGB565 transfer is 307200 bytes and can fail to allocate that staging buffer on
+    // ESP32-S3. Sending the frame in short row bands bounds the temporary DMA allocation.
     auto* s = static_cast<Axs15231bInternal*>(device_get_driver_data(device));
-    xSemaphoreTake(s->transfer_done, 0);
-    esp_err_t err = esp_lcd_panel_draw_bitmap(s->panel, 0, 0, xe, ye, pixels);
-    if (err != ESP_OK) return ERROR_RESOURCE;
-    if (xSemaphoreTake(s->transfer_done, pdMS_TO_TICKS(3000)) != pdTRUE) {
-        LOG_E(TAG, "Timed out waiting for QSPI frame transfer");
-        return ERROR_TIMEOUT;
+    constexpr int32_t rows_per_chunk = 16;
+    constexpr TickType_t transfer_timeout = pdMS_TO_TICKS(1000);
+    const auto* frame = static_cast<const uint8_t*>(pixels);
+    const size_t row_bytes = static_cast<size_t>(cfg->horizontal_resolution) * sizeof(uint16_t);
+
+    for (int32_t y = 0; y < ye; y += rows_per_chunk) {
+        const int32_t chunk_end = (y + rows_per_chunk < ye) ? y + rows_per_chunk : ye;
+        const uint8_t* chunk_pixels = frame + static_cast<size_t>(y) * row_bytes;
+
+        // Drain any stale completion before submitting the next transaction.
+        xSemaphoreTake(s->transfer_done, 0);
+        esp_err_t err = esp_lcd_panel_draw_bitmap(s->panel, 0, y, xe, chunk_end, chunk_pixels);
+        if (err != ESP_OK) {
+            LOG_E(TAG, "QSPI color chunk submission failed at row %ld: %s", (long)y, esp_err_to_name(err));
+            return ERROR_RESOURCE;
+        }
+        if (xSemaphoreTake(s->transfer_done, transfer_timeout) != pdTRUE) {
+            LOG_E(TAG, "Timed out waiting for QSPI color chunk at row %ld", (long)y);
+            return ERROR_TIMEOUT;
+        }
     }
     return ERROR_NONE;
 }
